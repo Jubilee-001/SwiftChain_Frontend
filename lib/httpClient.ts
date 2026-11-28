@@ -12,7 +12,7 @@ import { normalizeApiPath, track } from '@/lib/analytics';
  * consistent.
  */
 const httpClient: AxiosInstance = axios.create?.({
-  baseURL: process.env.NEXT_PUBLIC_API_URL ?? '',
+  baseURL: env.apiUrl,
   headers: { 'Content-Type': 'application/json' },
 }) || axios;
 

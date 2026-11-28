@@ -2,6 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { invalidateDeliveryData } from '@/lib/cacheInvalidation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { deliveriesService, type CreateDeliveryPayload } from '@/services/deliveries.service';
@@ -79,7 +80,12 @@ export function useCreateDelivery(): UseCreateDeliveryReturn {
   });
 
   const onSubmit = async (values: CreateDeliveryFormValues) => {
-    await createDelivery.mutateAsync(values);
+    try {
+      await createDelivery.mutateAsync(values);
+    } catch {
+      // Already surfaced to the user by the mutation's onError handler;
+      // swallowing here avoids an unhandled rejection from the form submit.
+    }
   };
 
   return {

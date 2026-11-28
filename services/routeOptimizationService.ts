@@ -2,9 +2,6 @@
  * Route Optimization Service
  * Handles OSRM/TomTom/backend routing API integration, waypoint ordering,
  * polyline generation, distance/duration calculation, and rate-limit caching.
- * Computes or fetches the most efficient waypoint order for a delivery route.
- * This keeps the hook logic thin while still supporting backend-based route
- * planning when the API is available.
  */
 
 import axios from 'axios';

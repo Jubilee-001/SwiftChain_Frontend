@@ -1,9 +1,3 @@
-/**
- * TrackingMap Component
- * Interactive map for visualizing delivery routes with markers, polylines,
- * and estimated delivery time / date (ETA) calculations.
- */
-
 'use client';
 
 import React, { useMemo, useEffect } from 'react';
