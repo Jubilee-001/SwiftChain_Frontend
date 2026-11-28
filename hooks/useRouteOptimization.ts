@@ -65,7 +65,7 @@ export interface UseRouteOptimizationReturn {
  * and reordering waypoints, cache routes for identical waypoint sets, and compute
  * polyline coordinates, distance, and duration.
  *
- * @param initialWaypoints - The initial waypoints to optimize.
+ * @param initialWaypoints - The initial waypoints to optimize, in any order.
  */
 export function useRouteOptimization(
   initialWaypoints: OptimizerWaypoint[],
