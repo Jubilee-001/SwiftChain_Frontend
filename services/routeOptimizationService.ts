@@ -23,7 +23,6 @@ interface CacheEntry {
   result: RouteOptimizationResult;
   createdAt: number;
 }
-
 interface RouteOptimizationApiPayload {
   success?: boolean;
   data?: {
