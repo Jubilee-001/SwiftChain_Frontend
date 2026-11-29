@@ -59,7 +59,6 @@ export interface UseRouteOptimizationReturn {
   /** Fetch optimal route from the backend/OSRM routing API with rate-limit caching. */
   optimizeRoute: () => Promise<RouteOptimizationResult>;
 }
-
 /**
  * Hook to optimize the visiting order of a set of waypoints, manage adding/removing
  * and reordering waypoints, cache routes for identical waypoint sets, and compute
