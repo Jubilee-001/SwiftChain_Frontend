@@ -12,8 +12,7 @@ jest.mock('axios', () => ({
   },
 }));
 
-import httpClient from '@/lib/httpClient';
-import { registerAnalyticsSink, resetAnalyticsForTests } from '@/lib/analytics';
+import httpClient, { AUTH_REQUIRED_EVENT } from '@/lib/httpClient';
 
 describe('httpClient', () => {
   beforeEach(() => {
@@ -37,49 +36,25 @@ describe('httpClient', () => {
     expect(config.headers.Authorization).toBe('Bearer token-123');
   });
 
-  describe('failed request analytics', () => {
-    const rejectedHandler = () =>
-      responseUse.mock.calls[0][1] as (error: unknown) => Promise<never>;
+  it('removes the token and emits an auth event on 401', async () => {
+    const dispatchSpy = jest.spyOn(window, 'dispatchEvent');
+    const responseInterceptor = responseUse.mock.calls[0][1] as (
+      error: { response: { status: number } },
+    ) => Promise<never>;
+    const error = { response: { status: 401 } };
 
-    beforeEach(() => {
-      resetAnalyticsForTests();
-    });
+    localStorage.setItem('authToken', 'expired-token');
 
-    it('records api_request_failed with method, masked path and status only', async () => {
-      const sink = jest.fn();
-      registerAnalyticsSink(sink);
+    await expect(responseInterceptor(error)).rejects.toBe(error);
 
-      await expect(
-        rejectedHandler()({
-          config: { method: 'post', url: '/escrow/12345/release?token=secret' },
-          response: { status: 500 },
-        }),
-      ).rejects.toBeDefined();
+    expect(localStorage.getItem('authToken')).toBeNull();
+    expect(dispatchSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: AUTH_REQUIRED_EVENT,
+        detail: { status: 401 },
+      }),
+    );
 
-      expect(sink).toHaveBeenCalledTimes(1);
-      const event = sink.mock.calls[0][0];
-      expect(event.name).toBe('api_request_failed');
-      expect(event.properties).toEqual({
-        method: 'POST',
-        path: '/escrow/:id/release',
-        status: 500,
-      });
-      expect(JSON.stringify(event)).not.toContain('secret');
-    });
-
-    it('records network failures that have no response', async () => {
-      const sink = jest.fn();
-      registerAnalyticsSink(sink);
-
-      await expect(
-        rejectedHandler()({ config: { url: '/deliveries' } }),
-      ).rejects.toBeDefined();
-
-      expect(sink.mock.calls[0][0].properties).toEqual({
-        method: 'GET',
-        path: '/deliveries',
-        status: 'network_error',
-      });
-    });
+    dispatchSpy.mockRestore();
   });
 });

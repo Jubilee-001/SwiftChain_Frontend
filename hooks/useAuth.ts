@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useAuthStore, type AuthUser, type UserRole } from '@/store/authStore';
 import { authApiService } from '@/services/auth.service';
-import { sessionService } from '@/services/sessionService';
+import { AUTH_REQUIRED_EVENT } from '@/lib/httpClient';
 
 interface UseAuthReturn {
   isAuthenticated: boolean;
@@ -17,7 +17,22 @@ export function useAuth(): UseAuthReturn {
   const { user, isAuthenticated, setUser, clearUser } = useAuthStore();
 
   useEffect(() => {
-    const token = sessionService.getToken();
+    if (typeof window === 'undefined') return;
+
+    const handleAuthRequired = () => {
+      clearUser();
+      setIsLoading(false);
+    };
+
+    window.addEventListener(AUTH_REQUIRED_EVENT, handleAuthRequired);
+
+    return () => {
+      window.removeEventListener(AUTH_REQUIRED_EVENT, handleAuthRequired);
+    };
+  }, [clearUser]);
+
+  useEffect(() => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
 
     const verify = async () => {
       if (!token) {
