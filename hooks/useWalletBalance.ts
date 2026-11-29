@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { walletService, type WalletBalance, type BalanceCheckResult } from '../services/walletService';
+import { walletService, WalletBalance, BalanceCheckResult } from '../services/walletService';
+import { useAuthStore } from '@/store/authStore';
 
 interface UseWalletBalanceOptions {
   requiredAmount?: number;
@@ -7,16 +8,64 @@ interface UseWalletBalanceOptions {
   fetchOnMount?: boolean;
 }
 
-export function useWalletBalance({
-  requiredAmount = 0,
-  autoFetch = false,
-  fetchOnMount = true,
-}: UseWalletBalanceOptions = {}) {
-  const [balance, setBalance] = useState<WalletBalance | null>(() => walletService.getCachedBalance());
-  const [isLoading, setIsLoading] = useState(false);
+interface UseWalletBalanceReturn {
+  balance: WalletBalance | null;
+  isLoading: boolean;
+  error: Error | null;
+  hasSufficientBalance: boolean;
+  checkBalance: (amount: number) => Promise<BalanceCheckResult>;
+  refetch: () => Promise<void>;
+  resetBalance: () => void;
+  optimisticBalance: WalletBalance | null;
+}
+
+export function useWalletBalance(options: UseWalletBalanceOptions = {}): UseWalletBalanceReturn {
+  const {
+    requiredAmount = 0,
+    autoFetch = false,
+    fetchOnMount = true,
+  } = options;
+
+  const [balance, setBalance] = useState<WalletBalance | null>(() => {
+    // Initialize with cached balance for immediate display
+    return walletService.getCachedBalance();
+  });
+
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
-  const mounted = useRef(true);
-  const generation = useRef(0);
+  const [optimisticBalance, setOptimisticBalance] = useState<WalletBalance | null>(balance);
+  
+  const mountRef = useRef<boolean>(true);
+  const fetchInProgressRef = useRef<boolean>(false);
+
+  // Reset balance to null on disconnect: clears the displayed balance, the
+  // optimistic balance, and the service cache so a stale balance cannot
+  // reappear on remount while disconnected.
+  const resetBalance = useCallback((): void => {
+    walletService.clearCache();
+    setBalance(null);
+    setOptimisticBalance(null);
+  }, []);
+
+  // Wire useAuth's disconnect to the balance reset: disconnect clears the
+  // auth store (isAuthenticated flips to false), which resets the balance.
+  // Only the authenticated -> unauthenticated transition resets, so a
+  // mount while already disconnected does not fight the initial fetch.
+  const wasAuthenticatedRef = useRef(isAuthenticated);
+  useEffect(() => {
+    if (wasAuthenticatedRef.current && !isAuthenticated) {
+      resetBalance();
+    }
+    wasAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated, resetBalance]);
+
+  // Check if balance is sufficient based on current balance and required amount
+  const checkSufficiency = useCallback((currentBalance: WalletBalance | null, amount: number): boolean => {
+    if (!currentBalance) return true; // Assume sufficient if not loaded
+    return currentBalance.available >= amount;
+  }, []);
 
   const fetchBalance = useCallback(async (forceRefresh = false): Promise<void> => {
     const request = ++generation.current;
@@ -69,5 +118,19 @@ export function useWalletBalance({
   );
   const refetch = useCallback(() => fetchBalance(true), [fetchBalance]);
 
-  return { balance, optimisticBalance: balance, isLoading, error, hasSufficientBalance, checkBalance, refetch };
+  // Expose refetch method
+  const refetch = useCallback(async (): Promise<void> => {
+    await fetchBalance(true);
+  }, [fetchBalance]);
+
+  return {
+    balance,
+    isLoading,
+    error,
+    hasSufficientBalance,
+    checkBalance,
+    refetch,
+    resetBalance,
+    optimisticBalance,
+  };
 }
